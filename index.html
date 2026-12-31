@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#176b62">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="description" content="قاموس إنجليزي عربي لتعلم الكلمات والنطق والاستماع">
+<title>كلمتي | تعلم الإنجليزية</title>
+<style>
+:root{--green:#176b62;--green2:#e8f4f1;--ink:#20312f;--muted:#71817e;--line:#e4ece9;--bg:#f5f8f7;--white:#fff;--red:#a83e3e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,Arial,sans-serif}
+header{background:var(--green);color:white;padding:23px 18px 27px;border-radius:0 0 24px 24px}
+.head{max-width:680px;margin:auto}h1{font-size:25px;margin:0 0 7px}header p{margin:0;color:#dcefeb;font-size:14px}
+.install-btn{margin-top:15px;padding:10px 16px;background:#fff;color:var(--green);border-radius:10px;font-size:14px}
+.install-btn.hidden{display:none}
+main{max-width:680px;margin:18px auto;padding:0 14px 35px}
+.searchbox{display:flex;gap:8px;background:white;padding:8px;border:1px solid var(--line);border-radius:15px;box-shadow:0 5px 18px #183c3510}
+input{min-width:0;flex:1;border:0;outline:0;padding:12px 10px;font-size:17px;background:transparent;color:var(--ink);direction:ltr;text-align:left}
+button{border:0;border-radius:11px;background:var(--green);color:white;padding:0 19px;font-size:15px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+.hint{font-size:12px;color:var(--muted);margin:9px 4px 17px}
+.card{background:white;border:1px solid var(--line);border-radius:17px;padding:17px;margin-top:13px}
+.wordline{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.word{font-size:27px;font-weight:bold;direction:ltr;text-align:left}
+.ipa{direction:ltr;text-align:left;color:var(--muted);font-size:14px;margin-top:6px}
+.meaning{font-size:20px;font-weight:bold;color:var(--green);margin-top:16px}
+.pron{margin-top:7px;color:#344744;font-size:16px}
+.sound{background:var(--green2);color:var(--green);padding:10px 13px;white-space:nowrap}
+.section{font-size:13px;font-weight:bold;color:var(--muted);margin:17px 0 7px}
+.example{direction:ltr;text-align:left;font-size:16px;line-height:1.6}
+.translation{font-size:14px;color:#52615e;margin-top:5px}
+.status{font-size:13px;color:var(--muted);min-height:20px;margin:13px 4px}
+.error{color:var(--red)}
+.quick{display:flex;flex-wrap:wrap;gap:8px}
+.quick button{background:white;color:var(--green);border:1px solid var(--line);padding:9px 12px;font-size:13px}
+footer{text-align:center;color:#87938f;font-size:12px;padding:12px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header><div class="head"><h1>كلمتي</h1><p>تعلم الإنجليزية — المعنى، النطق، والاستماع</p><button id="installBtn" class="install-btn hidden" type="button">⬇ تثبيت التطبيق</button></div></header>
+<main>
+  <div class="searchbox">
+    <input id="wordInput" type="text" placeholder="اكتب كلمة بالإنجليزية" autocomplete="off" autocapitalize="none" spellcheck="false">
+    <button id="searchBtn">ابحث</button>
+  </div>
+  <div class="hint">اكتب كلمة إنجليزية ثم اضغط بحث أو زر الإدخال.</div>
+  <div class="quick" aria-label="كلمات للتجربة">
+    <button data-word="car">car</button><button data-word="teacher">teacher</button><button data-word="water">water</button><button data-word="school">school</button>
+  </div>
+  <div id="status" class="status" role="status"></div>
+  <section id="result" class="card hidden" aria-live="polite">
+    <div class="wordline"><div><div id="word" class="word"></div><div id="ipa" class="ipa"></div></div><button id="soundBtn" class="sound">🔊 استمع</button></div>
+    <div id="meaning" class="meaning"></div>
+    <div class="pron"><b>النطق بالعربية:</b> <span id="arabicPron"></span></div>
+    <div class="section">مثال</div>
+    <div id="example" class="example"></div>
+    <div id="exampleAr" class="translation"></div>
+  </section>
+  <footer>يمكن استخدام الكلمات المحفوظة داخلياً دون اتصال. البحث والترجمة والصوت يحتاج بعضها إلى الإنترنت.</footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let installPrompt = null;
+const installButton = $("installBtn");
+window.addEventListener("beforeinstallprompt", event => {
+  event.preventDefault();
+  installPrompt = event;
+  installButton.classList.remove("hidden");
+});
+installButton.addEventListener("click", async () => {
+  if (installPrompt) {
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    installButton.classList.add("hidden");
+  } else if (/iphone|ipad|ipod/i.test(navigator.userAgent)) {
+    alert("لتثبيت التطبيق: اضغط زر المشاركة في Safari ثم اختر إضافة إلى الشاشة الرئيسية.");
+  } else {
+    alert("من قائمة المتصفح اختر تثبيت التطبيق أو إضافة إلى الشاشة الرئيسية.");
+  }
+});
+window.addEventListener("appinstalled", () => installButton.classList.add("hidden"));
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+}
+
+const local = {
+"car":["سيارة","كار","/kɑːr/","This is my car.","هذه سيارتي."],
+"teacher":["معلم","تيتشر","/ˈtiːtʃər/","My teacher is nice.","معلمي لطيف."],
+"water":["ماء","ووتر","/ˈwɔːtər/","I drink water.","أنا أشرب الماء."],
+"school":["مدرسة","سكول","/skuːl/","I go to school.","أنا أذهب إلى المدرسة."],
+"hello":["مرحباً","هَلّو","/həˈloʊ/","Hello, how are you?","مرحباً، كيف حالك؟"],
+"good":["جيد","غود","/ɡʊd/","This is a good idea.","هذه فكرة جيدة."],
+"book":["كتاب","بُك","/bʊk/","I read a book.","أنا أقرأ كتاباً."],
+"house":["منزل","هاوس","/haʊs/","This is my house.","هذا منزلي."],
+"food":["طعام","فود","/fuːd/","The food is delicious.","الطعام لذيذ."],
+"friend":["صديق","فريند","/frend/","He is my friend.","هو صديقي."],
+"family":["عائلة","فاميلي","/ˈfæməli/","I love my family.","أنا أحب عائلتي."],
+"apple":["تفاحة","آبل","/ˈæpəl/","I eat an apple.","أنا آكل تفاحة."],
+"city":["مدينة","سِتي","/ˈsɪti/","This city is big.","هذه المدينة كبيرة."],
+"day":["يوم","داي","/deɪ/","Have a nice day.","أتمنى لك يوماً سعيداً."],
+"night":["ليل","نايت","/naɪt/","Good night.","تصبح على خير."],
+"morning":["صباح","مورنينغ","/ˈmɔːrnɪŋ/","Good morning.","صباح الخير."],
+"love":["حب","لَف","/lʌv/","Love is important.","الحب مهم."],
+"work":["عمل","وِرك","/wɜːrk/","I go to work.","أذهب إلى العمل."],
+"money":["مال","مَني","/ˈmʌni/","I need money.","أحتاج إلى المال."],
+"market":["سوق","ماركت","/ˈmɑːrkɪt/","I am at the market.","أنا في السوق."],
+"shop":["متجر","شوب","/ʃɑːp/","The shop is open.","المتجر مفتوح."],
+"bread":["خبز","برِد","/bred/","I buy bread.","أشتري الخبز."],
+"milk":["حليب","مِلك","/mɪlk/","I drink milk.","أشرب الحليب."],
+"coffee":["قهوة","كوفي","/ˈkɔːfi/","I like coffee.","أنا أحب القهوة."],
+"tea":["شاي","تي","/tiː/","Would you like tea?","هل تريد الشاي؟"],
+"bookstore":["مكتبة","بُك ستور","/ˈbʊkstɔːr/","The bookstore is nearby.","المكتبة قريبة."],
+"computer":["حاسوب","كمبيوتر","/kəmˈpjuːtər/","I use a computer.","أستخدم الحاسوب."],
+"phone":["هاتف","فون","/foʊn/","My phone is new.","هاتفي جديد."],
+"table":["طاولة","تيبل","/ˈteɪbəl/","The book is on the table.","الكتاب على الطاولة."],
+"chair":["كرسي","تشير","/tʃer/","Sit on the chair.","اجلس على الكرسي."],
+"door":["باب","دور","/dɔːr/","Open the door.","افتح الباب."],
+"window":["نافذة","ويندو","/ˈwɪndoʊ/","Close the window.","أغلق النافذة."],
+"carrot":["جزر","كارَت","/ˈkærət/","A carrot is orange.","الجزر لونه برتقالي."],
+"vegetable":["خضار","فِجتبل","/ˈvedʒtəbəl/","Eat more vegetables.","تناول المزيد من الخضار."],
+"fruit":["فاكهة","فروت","/fruːt/","Fruit is healthy.","الفاكهة مفيدة للصحة."],
+"happy":["سعيد","هابي","/ˈhæpi/","I am happy today.","أنا سعيد اليوم."],
+"sad":["حزين","ساد","/ sæd/","Do not be sad.","لا تكن حزيناً."],
+"beautiful":["جميل","بيوتفل","/ˈbjuːtɪfəl/","What a beautiful day!","يا له من يوم جميل!"],
+"small":["صغير","سمول","/smɔːl/","The room is small.","الغرفة صغيرة."],
+"large":["كبير","لارج","/lɑːrdʒ/","They have a large house.","لديهم منزل كبير."],
+"fast":["سريع","فاست","/fæst/","This car is fast.","هذه السيارة سريعة."],
+"slow":["بطيء","سلو","/sloʊ/","The bus is slow.","الحافلة بطيئة."],
+"learn":["يتعلم","ليرن","/lɜːrn/","I learn English.","أنا أتعلم الإنجليزية."],
+" speak":["يتحدث","سبيك","/spiːk/","I speak English.","أنا أتحدث الإنجليزية."],
+"listen":["يستمع","لِسن","/ˈlɪsən/","Listen to me.","استمع إلي."],
+"read":["يقرأ","ريد","/riːd/","I read every day.","أقرأ كل يوم."],
+"write":["يكتب","رايت","/raɪt/","Write your name.","اكتب اسمك."],
+"walk":["يمشي","ووك","/wɔːk/","I walk to school.","أمشي إلى المدرسة."],
+"run":["يركض","رَن","/rʌn/","I run every morning.","أركض كل صباح."],
+"sleep":["ينام","سليب","/sliːp/","I sleep early.","أنام مبكراً."],
+"eat":["يأكل","إيت","/iːt/","We eat together.","نأكل معاً."],
+"drink":["يشرب","درينك","/drɪŋk/","Drink some water.","اشرب بعض الماء."],
+"buy":["يشتري","باي","/baɪ/","I buy fruit.","أشتري الفاكهة."],
+"sell":["يبيع","سِل","/sel/","They sell vegetables.","هم يبيعون الخضار."],
+"open":["يفتح","أوبن","/ˈoʊpən/","Open the book.","افتح الكتاب."],
+"close":["يغلق","كلوز","/kloʊz/","Close the door.","أغلق الباب."],
+"today":["اليوم","توداي","/təˈdeɪ/","Today is sunny.","الجو مشمس اليوم."],
+"tomorrow":["غداً","تومورو","/təˈmɑːroʊ/","See you tomorrow.","أراك غداً."],
+"yesterday":["أمس","يسترداي","/ˈjestərdeɪ/","I was busy yesterday.","كنت مشغولاً أمس."],
+"one":["واحد","وَن","/wʌn/","I have one brother.","لدي أخ واحد."],
+"two":["اثنان","تو","/tuː/","I have two pens.","لدي قلمان."],
+"three":["ثلاثة","ثري","/θriː/","Three people are here.","ثلاثة أشخاص هنا."],
+"red":["أحمر","رِد","/red/","The car is red.","السيارة حمراء."],
+"blue":["أزرق","بلو","/bluː/","The sky is blue.","السماء زرقاء."],
+"green":["أخضر","غرين","/ɡriːn/","The tree is green.","الشجرة خضراء."],
+"black":["أسود","بلاك","/blæk/","My bag is black.","حقيبتي سوداء."],
+"white":["أبيض","وايت","/waɪt/","The paper is white.","الورقة بيضاء."],
+"hot":["حار","هات","/hɑːt/","The tea is hot.","الشاي ساخن."],
+"cold":["بارد","كولد","/koʊld/","The water is cold.","الماء بارد."],
+"rain":["مطر","رين","/reɪn/","I like the rain.","أحب المطر."],
+"sun":["شمس","سَن","/sʌn/","The sun is bright.","الشمس ساطعة."],
+"moon":["قمر","مون","/muːn/","The moon is beautiful.","القمر جميل."],
+"man":["رجل","مان","/mæn/","The man is tall.","الرجل طويل."],
+"woman":["امرأة","وومن","/ˈwʊmən/","The woman is kind.","المرأة لطيفة."],
+"child":["طفل","تشايلد","/tʃaɪld/","The child is playing.","الطفل يلعب."],
+"people":["ناس","بيبُل","/ˈpiːpəl/","Many people are here.","يوجد الكثير من الناس هنا."],
+"help":["مساعدة","هلب","/help/","Can you help me?","هل يمكنك مساعدتي؟"],
+"please":["من فضلك","بليز","/pliːz/","Please sit down.","من فضلك اجلس."],
+"thank you":["شكراً","ثانك يو","/ˈθæŋk juː/","Thank you very much.","شكراً جزيلاً."],
+"yes":["نعم","يِس","/jes/","Yes, I understand.","نعم، أنا أفهم."],
+"no":["لا","نو","/noʊ/","No, thank you.","لا، شكراً."],
+"where":["أين","وير","/wer/","Where are you?","أين أنت؟"],
+"when":["متى","وِن","/wen/","When do you arrive?","متى تصل؟"],
+"why":["لماذا","واي","/waɪ/","Why are you here?","لماذا أنت هنا؟"],
+"how":["كيف","هاو","/haʊ/","How are you?","كيف حالك؟"],
+"what":["ماذا","وَت","/wʌt/","What is this?","ما هذا؟"],
+"who":["من","هو","/huː/","Who is he?","من هو؟"],
+"time":["وقت","تايم","/taɪm/","What time is it?","كم الساعة؟"],
+"year":["سنة","يير","/jɪr/","This year is important.","هذه السنة مهمة."],
+"beautifully":["بشكل جميل","بيوتفلي","/ˈbjuːtɪfəli/","She sings beautifully.","هي تغني بشكل جميل."],
+"important":["مهم","إمبورتنت","/ɪmˈpɔːrtənt/","English is important.","الإنجليزية مهمة."],
+"understand":["يفهم","أندرستاند","/ˌʌndərˈstænd/","I understand you.","أنا أفهمك."],
+"language":["لغة","لانغوِج","/ˈlæŋɡwɪdʒ/","English is a language.","الإنجليزية لغة."],
+"english":["اللغة الإنجليزية","إنجلش","/ˈɪŋɡlɪʃ/","I study English.","أنا أدرس الإنجليزية."]
+};
+
+function ipaToArabic(ipa){
+  let s=(ipa||"").toLowerCase().replace(/[\/\[\]ˈˌː.]/g,"").replace(/ɡ/g,"g");
+  const map=[
+    [/ɑr/g,"ار"],[/ɜr/g,"ير"],[/ɔr/g,"ور"],[/ər/g,"ر"],[/ɪr/g,"ير"],[/ʊr/g,"ور"],
+    [/tʃ/g,"تش"],[/dʒ/g,"ج"],[/ʃ/g,"ش"],[/ʒ/g,"ژ"],[/θ/g,"ث"],[/ð/g,"ذ"],[/ŋ/g,"نغ"],
+    [/aɪ/g,"اي"],[/aʊ/g,"او"],[/ɔɪ/g,"وي"],[/eɪ/g,"اي"],[/oʊ/g,"و"],[/əʊ/g,"و"],
+    [/iː/g,"ي"],[/uː/g,"و"],[/ɑː/g,"ا"],[/ɔː/g,"و"],[/ɜː/g,"ير"],[/æ/g,"ا"],[/ʌ/g,"ا"],[/ə/g,""],[/ɪ/g,""],[/ʊ/g,""],
+    [/i/g,"ي"],[/u/g,"و"],[/e/g,""],[/o/g,"و"],[/ɑ/g,"ا"],[/ɔ/g,"و"],[/ɜ/g,"ير"],
+    [/r/g,"ر"],[/j/g,"ي"],[/w/g,"و"],[/h/g,"ه"],[/b/g,"ب"],[/p/g,"ب"],[/t/g,"ت"],[/d/g,"د"],[/k/g,"ك"],[/g/g,"ق"],[/f/g,"ف"],[/v/g,"ف"],[/s/g,"س"],[/z/g,"ز"],[/m/g,"م"],[/n/g,"ن"],[/l/g,"ل"],[/ʔ/g,"ء"]
+  ];
+  for(const [re,val] of map) s=s.replace(re,val);
+  return s.replace(/رر/g,"ر").replace(/\s+/g," ").trim();
+}
+function fallbackExample(word){return `I am learning the word ${word}.`;}
+async function translate(text){
+  const u1="https://api.mymemory.translated.net/get?q="+encodeURIComponent(text)+"&langpair=en|ar";
+  try{
+    const r=await fetch(u1); if(!r.ok) throw 0;
+    const j=await r.json(); const t=j?.responseData?.translatedText;
+    if(t && !/MYMEMORY WARNING/i.test(t)) return t;
+  }catch(e){}
+  try{
+    const u2="https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q="+encodeURIComponent(text);
+    const r=await fetch(u2); if(!r.ok) throw 0;
+    const j=await r.json(); return j?.[0]?.map(x=>x[0]).join("")||"";
+  }catch(e){return "";}
+}
+async function getDictionary(word){
+  const r=await fetch("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(word));
+  if(!r.ok) throw new Error("dictionary");
+  const data=await r.json(); const item=data[0];
+  let ipa="", audio="";
+  const phon=item.phonetics||[];
+  const us=phon.find(p=>p.audio && /-us\.mp3|us\.mp3/i.test(p.audio));
+  const any=phon.find(p=>p.audio);
+  audio=(us||any)?.audio||"";
+  const pUS=phon.find(p=>p.text && /r/.test(p.text) && /[ɑɔɜɚɝ]/.test(p.text));
+  ipa=(pUS||phon.find(p=>p.text)||{}).text||item.phonetic||"";
+  const meaning=item.meanings?.[0]?.definitions?.[0]?.definition||"";
+  const example=item.meanings?.flatMap(m=>m.definitions||[]).find(d=>d.example)?.example||"";
+  return {ipa,audio,meaning,example};
+}
+let currentAudioUrl="";
+function playFile(url,timeout=7000){
+  return new Promise((resolve,reject)=>{
+    const a=new Audio(); let settled=false;
+    const done=(ok)=>{if(settled)return;settled=true;clearTimeout(timer);a.onplaying=null;a.onerror=null;ok?resolve(a):reject(new Error("audio"));};
+    const timer=setTimeout(()=>{a.pause();done(false)},timeout);
+    a.onplaying=()=>done(true); a.onerror=()=>done(false);
+    a.src=url; a.preload="auto";
+    const p=a.play(); if(p&&p.catch)p.catch(()=>done(false));
+  });
+}
+async function playWord(word,audio){
+  const sources=[];
+  if(audio) sources.push(audio.startsWith("//")?"https:"+audio:audio);
+  sources.push("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en&q="+encodeURIComponent(word));
+  for(const url of sources){try{await playFile(url);return true;}catch(e){}}
+  if("speechSynthesis" in window){
+    try{
+      speechSynthesis.cancel();
+      const u=new SpeechSynthesisUtterance(word);u.lang="en-US";u.rate=.88;
+      const voices=speechSynthesis.getVoices();
+      const v=voices.find(x=>/^en-US/i.test(x.lang));if(v)u.voice=v;
+      speechSynthesis.speak(u);return true;
+    }catch(e){}
+  }
+  return false;
+}
+async function search(){
+  const word=$("wordInput").value.trim().toLowerCase();
+  if(!word){$("status").textContent="اكتب كلمة إنجليزية أولاً.";return;}
+  if(!/^[a-z]+(?:[ '-][a-z]+)*$/.test(word)){$("status").textContent="اكتب كلمة باللغة الإنجليزية.";return;}
+  $("searchBtn").disabled=true;$("status").className="status";$("status").textContent="جاري البحث...";
+  $("result").classList.add("hidden");
+  const localItem=local[word];
+  let remote=null;
+  try{remote=await getDictionary(word);}catch(e){}
+  let meaning=localItem?.[0]||"";
+  if(!meaning && remote?.meaning) meaning=await translate(remote.meaning);
+  if(!meaning) meaning=await translate(word);
+  let ipa=localItem?.[2]||remote?.ipa||"";
+  let pron=localItem?.[1]||(ipa?ipaToArabic(ipa):"");
+  if(word.endsWith("r") && pron && !pron.endsWith("ر")) pron+="ر";
+  const example=localItem?.[3]||remote?.example||fallbackExample(word);
+  const exampleAr=localItem?.[4]||await translate(example);
+  $("word").textContent=word;
+  $("ipa").textContent=ipa;
+  $("meaning").textContent=meaning||"لم يتوفر المعنى";
+  $("arabicPron").textContent=pron||"غير متوفر";
+  $("example").textContent=example;
+  $("exampleAr").textContent=exampleAr||"";
+  $("result").classList.remove("hidden");
+  $("status").textContent=remote||localItem?"":"تم عرض الكلمة، لكن تعذر جلب بعض البيانات من الإنترنت.";
+  $("soundBtn").onclick=async()=>{
+    $("soundBtn").disabled=true;$("soundBtn").textContent="جاري التشغيل...";
+    const ok=await playWord(word,remote?.audio||"");
+    $("soundBtn").disabled=false;$("soundBtn").textContent="🔊 استمع";
+    if(!ok)$("status").textContent="تعذر تشغيل الصوت. تحقق من اتصال الإنترنت أو إعدادات الصوت.";
+  };
+  $("searchBtn").disabled=false;
+}
+$("searchBtn").addEventListener("click",search);
+$("wordInput").addEventListener("keydown",e=>{if(e.key==="Enter")search();});
+document.querySelectorAll("[data-word]").forEach(b=>b.addEventListener("click",()=>{$("wordInput").value=b.dataset.word;search();}));
+</script>
+</body>
+</html>
